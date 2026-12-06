@@ -12,7 +12,7 @@ body.post-page-body {
   min-height: 100vh;
   max-width: none;
   margin: 0;
-  padding: 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   overflow-x: hidden;
   color: var(--color-text-primary);
   background:

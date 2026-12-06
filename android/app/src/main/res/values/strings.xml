@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ShimmerOS</string>
+    <string name="title_activity_main">ShimmerOS</string>
+    <string name="package_name">io.github.shimmer0007.shimmeros</string>
+    <string name="custom_url_scheme">io.github.shimmer0007.shimmeros</string>
+</resources>

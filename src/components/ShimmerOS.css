@@ -1,6 +1,6 @@
 /* ShimmerOS.css */
 .shimmeros {
-  --dock-clearance: calc(84px + env(safe-area-inset-bottom, 0px));
+  --dock-clearance: calc(84px + var(--safe-bottom));
   position: fixed;
   inset: 0 0 auto;
   height: 100dvh;
@@ -10,5 +10,5 @@
 }
 
 @media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
-  .shimmeros { --dock-clearance: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .shimmeros { --dock-clearance: calc(72px + var(--safe-bottom)); }
 }

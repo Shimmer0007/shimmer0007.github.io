@@ -5,6 +5,8 @@ import { useOSStore } from '../store/os';
 import { useContentStore, type PostItem } from '../store/content';
 import { useWindowsStore } from '../store/windows';
 import { getT } from '../i18n';
+import { setupNativeShell } from '../lib/native';
+import { getInitialPosts, usesOnlinePosts } from '../lib/post-source';
 
 interface ShimmerOSProps {
   posts: PostItem[];
@@ -77,6 +79,7 @@ export default function ShimmerOS({ posts }: ShimmerOSProps) {
   const deepLinkHandled = useRef(false);
   const { theme, accentId, lang } = useOSStore();
   const {
+    posts: availablePosts,
     spotlightOpen,
     openSpotlight,
     closeSpotlight,
@@ -86,18 +89,48 @@ export default function ShimmerOS({ posts }: ShimmerOSProps) {
   const openWindow = useWindowsStore(s => s.openWindow);
   const handleBootComplete = useCallback(() => setBooted(true), []);
 
-  useEffect(() => {
-    setPosts(posts);
+  useEffect(() => setupNativeShell(() => {
+    const content = useContentStore.getState();
+    if (content.spotlightOpen) {
+      content.closeSpotlight();
+      return true;
+    }
+    const windows = useWindowsStore.getState();
+    const frontWindow = windows.windows
+      .filter(win => win.state !== 'minimized')
+      .sort((a, b) => b.zIndex - a.zIndex)[0];
+    if (!frontWindow) return false;
+    if (frontWindow.appId === 'writing' && !content.activePostId) {
+      windows.closeWindow(frontWindow.id);
+    } else if (frontWindow.canGoBack && frontWindow.onBack) {
+      frontWindow.onBack();
+    } else if (frontWindow.appId === 'writing' && content.activePostId) {
+      content.setActivePostId(null);
+    } else {
+      windows.closeWindow(frontWindow.id);
+    }
+    return true;
+  }, () => { void useContentStore.getState().refreshPosts(); }), []);
 
+  useEffect(() => {
+    setPosts(getInitialPosts(posts));
+    if (!usesOnlinePosts()) return;
+    const refresh = () => { void useContentStore.getState().refreshPosts(); };
+    refresh();
+    window.addEventListener('online', refresh);
+    return () => window.removeEventListener('online', refresh);
+  }, [posts, setPosts]);
+
+  useEffect(() => {
     if (deepLinkHandled.current) return;
-    deepLinkHandled.current = true;
 
     const requestedPostId = new URLSearchParams(window.location.search).get('post');
-    if (requestedPostId && posts.some(post => post.id === requestedPostId)) {
+    if (requestedPostId && availablePosts.some(post => post.id === requestedPostId)) {
+      deepLinkHandled.current = true;
       setActivePostId(requestedPostId);
       openWindow('writing', getT(lang)('app.writing.title'));
     }
-  }, [posts, setPosts, setActivePostId, openWindow, lang]);
+  }, [availablePosts, setActivePostId, openWindow, lang]);
 
   /* ===== 将 theme/accent 同步到 DOM ===== */
   useEffect(() => {

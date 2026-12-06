@@ -217,7 +217,7 @@
   .win-titlebar {
     height: auto;
     min-height: 56px;
-    padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
+    padding: var(--safe-top) max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
     cursor: default;
   }
   .win-control,
@@ -227,7 +227,7 @@
   .win-nav-icon { width: 18px; height: 18px; }
   .win-header-left { gap: var(--space-1); }
   .win-header-right-phantom { display: none; }
-  .window-body { padding: 12px max(12px, env(safe-area-inset-right, 0px)) 12px max(12px, env(safe-area-inset-left, 0px)); }
+  .window-body { padding: 12px max(12px, var(--safe-right)) 12px max(12px, var(--safe-left)); }
   .window-body :is(input, textarea, select) { font-size: 1rem; }
 }
 

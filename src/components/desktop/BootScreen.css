@@ -21,8 +21,8 @@
 
 .boot-skip {
   position: fixed;
-  top: max(var(--space-5), env(safe-area-inset-top, 0px));
-  right: max(var(--space-5), env(safe-area-inset-right, 0px));
+  top: max(var(--space-5), var(--safe-top));
+  right: max(var(--space-5), var(--safe-right));
   z-index: 1;
   display: inline-flex;
   align-items: center;
@@ -133,7 +133,7 @@
 
 @media (max-width: 480px) {
   .boot-skip {
-    top: max(var(--space-4), env(safe-area-inset-top, 0px));
-    right: max(var(--space-4), env(safe-area-inset-right, 0px));
+    top: max(var(--space-4), var(--safe-top));
+    right: max(var(--space-4), var(--safe-right));
   }
 }

@@ -6,6 +6,8 @@
 
 线上地址：<https://shimmer0007.github.io>
 
+Android 应用：使用 Capacitor 内置界面，文章目录和正文从 GitHub Pages 联网更新，并保留离线缓存。Windows 下运行 `npm run android:setup`、`npm run android:build`，即可生成可安装的测试 APK；安装、离线范围与维护方式见 [Android 说明](docs/android.md)。
+
 ## 功能概览
 
 - ShimmerOS 桌面：开机动画、桌面图标、窗口拖拽/最小化/最大化和 Dock。

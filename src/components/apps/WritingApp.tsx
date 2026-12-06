@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useWindow } from '../window/Window';
 import { useWindowsStore } from '../../store/windows';
 import { useContentStore } from '../../store/content';
-import { getPostContentUrl, getPostUrl } from '../../lib/post-url';
+import { getReadingUrl, loadPostBody, resolvePublishedArticleUrls, usesOnlinePosts, type LoadedPostBody } from '../../lib/post-source';
 import { marked } from 'marked';
 import markedKatex from 'marked-katex-extension';
 import 'katex/dist/katex.min.css';
@@ -14,7 +14,7 @@ marked.use(markedKatex({
   nonStandard: true,
 }));
 
-const postBodyCache = new Map<string, string>();
+const postBodyCache = new Map<string, LoadedPostBody>();
 
 type BodyLoadState = {
   postId: string | null;
@@ -60,7 +60,8 @@ export default function WritingApp() {
   const setWindowNavigation = useWindowsStore(s => s.setWindowNavigation);
   
   // 全局内容联动 store
-  const { posts, activePostId, setActivePostId, activeTag, setActiveTag } = useContentStore();
+  const { posts, activePostId, setActivePostId, activeTag, setActiveTag, postSyncStatus, postRefreshVersion, refreshPosts } = useContentStore();
+  const onlineArticles = usesOnlinePosts();
 
   const [activeCategory, setActiveCategory] = useState<FilterCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,9 +105,9 @@ export default function WritingApp() {
     return posts.find(p => p.id === activePostId) || null;
   }, [posts, activePostId]);
 
-  // 正文不随首页元数据发送，仅在文章首次打开时请求并缓存。
+  // Android checks for the latest body on each open/refresh, retaining offline copies.
   useEffect(() => {
-    if (!currentPost || currentPost.data.link || postBodyCache.has(currentPost.id)) {
+    if (!currentPost || currentPost.data.link || (!onlineArticles && postBodyCache.has(currentPost.id))) {
       setBodyLoadState({ postId: currentPost?.id ?? null, status: 'idle' });
       return;
     }
@@ -115,29 +116,21 @@ export default function WritingApp() {
     const postId = currentPost.id;
     setBodyLoadState({ postId, status: 'loading' });
 
-    void fetch(getPostContentUrl(currentPost.slug), {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    })
-      .then(async response => {
-        if (!response.ok) throw new Error(`Failed to load post body (${response.status})`);
-        const payload: unknown = await response.json();
-        if (!payload || typeof payload !== 'object' || !('body' in payload) || typeof payload.body !== 'string') {
-          throw new Error('Invalid post body response');
-        }
-
-        postBodyCache.set(postId, payload.body);
+    void loadPostBody(currentPost.slug, controller.signal)
+      .then(payload => {
+        if (controller.signal.aborted) return;
+        postBodyCache.set(postId, payload);
         refreshBodyCache(version => version + 1);
         setBodyLoadState({ postId, status: 'idle' });
       })
       .catch(error => {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
+        if (controller.signal.aborted) return;
         console.error(`Failed to load post body: ${postId}`, error);
         setBodyLoadState({ postId, status: 'error' });
       });
 
     return () => controller.abort();
-  }, [currentPost, bodyRetryKey]);
+  }, [currentPost, bodyRetryKey, postRefreshVersion, onlineArticles]);
 
   // 2. 选择文章（推动导航栈）
   const handleSelectPost = (postId: string | null) => {
@@ -202,15 +195,17 @@ export default function WritingApp() {
     }
   }, [activePostId]);
 
-  const currentPostBody = currentPost && !currentPost.data.link
+  const loadedBody = currentPost && !currentPost.data.link
     ? postBodyCache.get(currentPost.id)
     : undefined;
+  const currentPostBody = loadedBody?.body;
 
   // 将按需加载的 Markdown 转为 HTML
   const renderedHTML = useMemo(() => {
     if (!currentPost || currentPost.data.link || currentPostBody === undefined) return '';
     try {
-      return marked.parse(normalizeDisplayMathBlocks(currentPostBody));
+      const html = marked.parse(normalizeDisplayMathBlocks(currentPostBody), { async: false });
+      return resolvePublishedArticleUrls(html, currentPost.slug);
     } catch (e) {
       return '<p>文章解析失败...</p>';
     }
@@ -226,6 +221,17 @@ export default function WritingApp() {
     <div className="writing-app-container" data-reading={Boolean(currentPost)}>
       {/* ===== 左栏: 文章列表 ===== */}
       <aside className="writing-sidebar">
+        {onlineArticles && (
+          <div className="writing-sync">
+            <span role="status">{
+              postSyncStatus === 'syncing' ? '正在更新文章目录…'
+                : postSyncStatus === 'online' ? '文章目录已联网更新'
+                  : postSyncStatus === 'offline' ? '暂时无法联网，使用本地目录'
+                    : '本地文章目录'
+            }</span>
+            <button type="button" disabled={postSyncStatus === 'syncing'} onClick={() => { void refreshPosts(); }}>刷新文章</button>
+          </div>
+        )}
         {/* 顶部搜索框 */}
         <div className="writing-search">
           <input 
@@ -279,10 +285,10 @@ export default function WritingApp() {
                     )}
                     <a
                       className="writing-item-permalink"
-                      href={getPostUrl(post.slug)}
+                      href={getReadingUrl(post.slug)}
                       onClick={event => event.stopPropagation()}
-                      aria-label={`在独立页面阅读《${post.data.title}》`}
-                      title="独立阅读"
+                      aria-label={`${onlineArticles ? '在浏览器阅读' : '在独立页面阅读'}《${post.data.title}》`}
+                      title={onlineArticles ? '在浏览器阅读' : '独立阅读'}
                     >
                       ↗
                     </a>
@@ -322,10 +328,10 @@ export default function WritingApp() {
                 </div>
                 <a
                   className="writing-article-permalink"
-                  href={getPostUrl(currentPost.slug)}
-                  aria-label={`在独立页面阅读《${currentPost.data.title}》`}
+                  href={getReadingUrl(currentPost.slug)}
+                  aria-label={`${onlineArticles ? '在浏览器阅读' : '在独立页面阅读'}《${currentPost.data.title}》`}
                 >
-                  独立阅读 <span aria-hidden="true">↗</span>
+                  {onlineArticles ? '浏览器阅读' : '独立阅读'} <span aria-hidden="true">↗</span>
                 </a>
               </div>
               <h1 className="writing-article-title">{currentPost.data.title}</h1>
@@ -336,6 +342,19 @@ export default function WritingApp() {
                 ))}
               </div>
             </header>
+
+            {onlineArticles && !currentPost.data.link && (
+              <div className="writing-sync writing-sync--body">
+                <span role="status">{
+                  bodyLoadState.status === 'loading' ? '正在检查最新正文…'
+                    : currentPostLoadFailed ? '正文暂时不可用'
+                      : loadedBody?.source === 'online' ? '已获取最新正文'
+                        : loadedBody?.source === 'cached' ? '离线阅读：已保存的正文'
+                          : loadedBody?.source === 'bundled' ? '离线阅读：内置正文' : ''
+                }</span>
+                <button type="button" disabled={bodyLoadState.status === 'loading'} onClick={() => setBodyRetryKey(key => key + 1)}>更新正文</button>
+              </div>
+            )}
 
             {/* 文章正文区 */}
             {currentPost.data.link ? (
@@ -359,7 +378,7 @@ export default function WritingApp() {
               <div className="writing-article-state writing-article-state--error" role="alert">
                 <span className="writing-article-state__icon" aria-hidden="true">!</span>
                 <h3>正文加载失败</h3>
-                <p>网络暂时不可用，或正文文件尚未生成。</p>
+                <p>{onlineArticles ? '暂时无法获取正文，也没有可用的离线副本。联网后可以重试。' : '网络暂时不可用，或正文文件尚未生成。'}</p>
                 <button
                   type="button"
                   onClick={() => {

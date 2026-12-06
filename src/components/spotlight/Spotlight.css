@@ -10,12 +10,12 @@
 
 .spotlight {
   position: fixed;
-  top: max(12px, env(safe-area-inset-top, 0px), min(12dvh, 120px));
+  top: max(12px, var(--safe-top), min(12dvh, 120px));
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--z-spotlight);
   width: min(580px, 92vw);
-  max-height: calc(88dvh - max(24px, env(safe-area-inset-top, 0px)));
+  max-height: calc(88dvh - max(24px, var(--safe-top)));
   display: flex;
   flex-direction: column;
   background: var(--color-bg-overlay);

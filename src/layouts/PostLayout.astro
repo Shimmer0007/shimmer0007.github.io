@@ -47,7 +47,7 @@ const structuredData = {
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="author" content="Shimmer" />
     <meta name="robots" content="index, follow" />
@@ -77,6 +77,11 @@ const structuredData = {
     />
 
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+
+    <script>
+      import { setupNativeShell } from '../lib/native';
+      setupNativeShell();
+    </script>
 
     <script is:inline>
       try {

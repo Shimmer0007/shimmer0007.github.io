@@ -1,6 +1,7 @@
 // src/store/content.ts
 // 内容联动状态 — 跨窗口标签/技能/搜索协调
 import { create } from 'zustand';
+import { fetchPublishedPosts, usesOnlinePosts } from '../lib/post-source';
 
 export interface PostItem {
   id: string;
@@ -20,6 +21,9 @@ interface ContentState {
   // 文章和笔记
   posts: PostItem[];
   setPosts: (posts: PostItem[]) => void;
+  postSyncStatus: 'bundled' | 'syncing' | 'online' | 'offline';
+  postRefreshVersion: number;
+  refreshPosts: () => Promise<void>;
   activePostId: string | null;
   setActivePostId: (id: string | null) => void;
 
@@ -45,6 +49,8 @@ interface ContentState {
 
 export const useContentStore = create<ContentState>()((set, get) => ({
   posts: [],
+  postSyncStatus: 'bundled',
+  postRefreshVersion: 0,
   activePostId: null,
   activeTag:     null,
   activeSkillId: null,
@@ -53,6 +59,21 @@ export const useContentStore = create<ContentState>()((set, get) => ({
   readingHistory: [],
 
   setPosts: (posts) => set({ posts }),
+  refreshPosts: async () => {
+    if (!usesOnlinePosts() || get().postSyncStatus === 'syncing') return;
+    set({ postSyncStatus: 'syncing' });
+    try {
+      const posts = await fetchPublishedPosts();
+      set(state => ({
+        posts,
+        activePostId: posts.some(post => post.id === state.activePostId) ? state.activePostId : null,
+        postSyncStatus: 'online',
+        postRefreshVersion: state.postRefreshVersion + 1,
+      }));
+    } catch {
+      set(state => ({ postSyncStatus: 'offline', postRefreshVersion: state.postRefreshVersion + 1 }));
+    }
+  },
   setActivePostId: (id) => set({ activePostId: id }),
   setActiveTag: (tag) => set({ activeTag: tag }),
   setActiveSkillId: (id) => set({ activeSkillId: id }),
