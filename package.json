@@ -45,9 +45,9 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@capacitor/cli": "^8.6.2",
+    "@capacitor/cli": "^9.0.0",
     "@types/d3": "^7.4.3",
-    "sharp": "^0.35.5",
-    "typescript": "^6.0.3"
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2"
   }
 }
